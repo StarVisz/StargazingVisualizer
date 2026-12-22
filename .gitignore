@@ -1,0 +1,31 @@
+# Bauergebnisse
+/target/
+/dist/
+node_modules/
+src-tauri/gen/schemas/
+
+# Lokale Daten der App, Kataloge, Himmelskacheln
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+/data/
+/cache/
+
+# Kartendaten gehören nie ins Repo
+*.pmtiles
+
+# Astrodaten gehören nie ins Repo
+*.fit
+*.fits
+*.fts
+*.xisf
+
+# Werkzeuge
+.vscode/
+.idea/
+*.log
+__pycache__/
+Thumbs.db
+desktop.ini
+

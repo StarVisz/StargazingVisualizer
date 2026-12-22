@@ -1,0 +1,18 @@
+[package]
+name = "astro-galaxies"
+description = "Galaxien mit Rotverschiebung (NED-LVS) als kompakte SQLite-Datei für die Galaxien-Tafel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

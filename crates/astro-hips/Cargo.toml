@@ -1,0 +1,17 @@
+[package]
+name = "astro-hips"
+description = "HiPS-Himmelskacheln: Adressen prüfen und lokal in SQLite speichern"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

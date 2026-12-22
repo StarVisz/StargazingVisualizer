@@ -1,0 +1,22 @@
+[package]
+name = "astro-fits"
+description = "FITS lesen, Helligkeitswerte, Autostretch, Vorschaubilder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fast_image_resize.workspace = true
+image.workspace = true
+kamadak-exif.workspace = true
+memmap2.workspace = true
+rayon.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

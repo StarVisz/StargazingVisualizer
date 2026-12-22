@@ -1,0 +1,28 @@
+[package]
+name = "astro-index"
+description = "Ordner einlesen, Projektregeln, SQLite-Index"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+astro-fits.workspace = true
+astro-night.workspace = true
+astro-plan.workspace = true
+astro-quality.workspace = true
+astro-sky.workspace = true
+rayon.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Time"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

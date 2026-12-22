@@ -1,0 +1,251 @@
+/* Farben und Schriften stammen aus der Infotafel-Vorlage des Nutzers. */
+:root {
+  --nacht: #080a11;
+  --flaeche: #0e1119;
+  --flaeche-hell: #161a25;
+  --linie: #2b2621;
+  --linie-hell: #463d30;
+  --creme: #ece6da;
+  --grau: #949ead;
+  --grau-dunkel: #6b7483;
+  --gold: #d2ae6d;
+  --gold-matt: #a38658;
+  --rot: #e08a73;
+
+  --serif: "Source Serif 4 Variable", Georgia, serif;
+  --sans: "Inter Variable", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono Variable", Consolas, monospace;
+
+  --kopf: 60px;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--nacht);
+  color: var(--creme);
+  font: 14px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+::selection {
+  background: rgb(210 174 109 / 35%);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #262b38;
+  border: 3px solid var(--nacht);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #39404f;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Objektart über dem Namen, wie auf den Infotafeln */
+.art {
+  color: var(--gold);
+  font-size: 11.5px;
+  font-weight: 560;
+  letter-spacing: 0.15em;
+}
+
+/* Beschriftung eines Werts: ENTFERNUNG, HELLIGKEIT … */
+.etikett {
+  color: var(--gold);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.code {
+  font-family: var(--mono);
+  color: var(--grau);
+}
+
+.zahl {
+  font-variant-numeric: tabular-nums;
+}
+
+.knopf {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--linie-hell);
+  border-radius: 6px;
+  background: var(--flaeche);
+  white-space: nowrap;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.knopf:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* Der eine Knopf, um den es auf einer Seite geht */
+.knopf.haupt {
+  border-color: var(--gold-matt);
+  color: var(--gold);
+}
+
+.knopf.voll {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #17130b;
+  font-weight: 500;
+}
+
+.knopf.voll:hover:not(:disabled) {
+  background: #dfbf83;
+  color: #17130b;
+}
+
+/* Umschalter mit zwei oder drei Möglichkeiten */
+.wahl {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--linie-hell);
+  border-radius: 6px;
+}
+
+.wahl button {
+  height: 30px;
+  padding: 0 14px;
+  color: var(--grau);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.wahl button + button {
+  border-left: 1px solid var(--linie-hell);
+}
+
+.wahl button:hover:not(:disabled) {
+  color: var(--creme);
+}
+
+.wahl button.an {
+  background: var(--flaeche-hell);
+  color: var(--creme);
+}
+
+.wahl button.an.gold {
+  background: rgb(210 174 109 / 20%);
+  color: var(--gold);
+}
+
+.wahl button:focus-visible {
+  outline-offset: -2px;
+}
+
+.feld {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--linie-hell);
+  border-radius: 6px;
+  background: var(--flaeche);
+  user-select: text;
+}
+
+.feld::placeholder {
+  color: var(--grau-dunkel);
+}
+
+select.feld {
+  padding-right: 8px;
+}
+
+select.feld option {
+  background: var(--flaeche-hell);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+/* Eine Taste, in der Übersicht und neben Menüpunkten */
+kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 1px 7px;
+  border: 1px solid var(--linie-hell);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--flaeche-hell);
+  color: var(--creme);
+  font: 500 12px/1.5 var(--sans);
+  text-align: center;
+}

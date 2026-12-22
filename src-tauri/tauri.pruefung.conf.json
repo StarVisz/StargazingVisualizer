@@ -1,0 +1,6 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "StargazingPruefung",
+  "identifier": "StargazingPruefung",
+  "mainBinaryName": "stargazing-pruefung"
+}

@@ -1,0 +1,6 @@
+seiza embeds the constellation line figures below. They are licensed under CC BY 4.0, not under the Apache License.
+
+Constellation Lines dataset, copyright (c) 2005-2023 Marc van der Sluys, hemel.waarnemen.com, DOI 10.5281/zenodo.10397192, CC BY 4.0
+License: https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+Changes: seiza stores the figures in its own format and clips them to the image.

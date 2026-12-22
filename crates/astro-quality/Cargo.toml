@@ -1,0 +1,18 @@
+[package]
+name = "astro-quality"
+description = "Qualität von Einzelaufnahmen: Hintergrund, Rauschen, Sterne, Schärfe, Satellitenspuren"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+astro-fits.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,46 @@
+[package]
+name = "stargazing-visualizer"
+description = "Astrofotos verwalten, ansehen und am Himmel zeigen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "stargazing_lib"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "stargazing-visualizer"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+astro-archive.workspace = true
+astro-fits.workspace = true
+astro-galaxies.workspace = true
+astro-hips.workspace = true
+astro-import.workspace = true
+astro-index.workspace = true
+astro-night.workspace = true
+astro-plan.workspace = true
+astro-map.workspace = true
+astro-quality.workspace = true
+astro-sky.workspace = true
+blake3 = "1"
+reqwest = { version = "0.13", default-features = false, features = ["gzip", "native-tls"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+thiserror.workspace = true
+# Schon über Tauri im Baum, gebraucht wird nur die Semaphore.
+tokio = { version = "1.54", features = ["sync"] }
+
+[lints]
+workspace = true
