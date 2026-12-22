@@ -78,6 +78,10 @@ class AppState {
   skyTarget = $state<{ projectId: number } | SkyPlace | null>(null);
   framing = $state.raw<Framing | null>(null);
   skyProgress = $state.raw<{ done: number; total: number } | null>(null);
+  /** Milchstraße und Sterne werden gerade geprüft oder geladen. */
+  skyLoading = $state(false);
+  /** Warum Milchstraße und Sterne zuletzt nicht zu laden waren, `null` ohne Fehler. */
+  skyProblem = $state<string | null>(null);
   /** Steigt, sobald Milchstraße und Sternkatalog fertig geladen sind. */
   skyDataRevision = $state(0);
   /** Ein Auftrag läuft (Archivieren, Zurückholen, Aufräumen, Aussortieren, Holen). */
@@ -144,11 +148,16 @@ class AppState {
       }),
       listen("himmel-fertig", () => {
         this.skyProgress = null;
+        this.skyLoading = false;
+        this.skyProblem = null;
         this.skyDataRevision += 1;
       }),
       listen<string>("himmel-fehler", ({ payload }) => {
         this.skyProgress = null;
-        this.say(payload);
+        this.skyLoading = false;
+        // Der Himmel versucht es weiter und zeigt den Grund in seiner Ecke. Hier einmal genügt.
+        if (this.skyProblem === null) this.say(`Milchstraße und Sterne nicht geladen: ${payload}`);
+        this.skyProblem = payload;
       }),
       listen<JobProgress>("archiv-fortschritt", ({ payload }) => {
         this.archiveRunning = true;

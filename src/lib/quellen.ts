@@ -36,6 +36,13 @@ export const SOURCES = {
     license: ODBL,
     url: "https://www.openstreetmap.org/copyright",
   },
+  geonames: {
+    short: "GeoNames (CC BY 4.0)",
+    name: "Ortsnamen für die Standortsuche aus GeoNames, ausgewählt und gekürzt",
+    license: CC_BY,
+    url: "https://www.geonames.org/",
+    changed: true,
+  },
   openngc: {
     short: "OpenNGC (CC BY-SA 4.0)",
     // CC BY-SA 4.0, Abschnitt 3(a)(1): Urheber und Vermerk wie vom Autor angegeben, Quelle, Lizenz mit Adresse, Änderung.
@@ -306,7 +313,8 @@ export const SETTINGS_SOURCES: { label: string; lines: string[] }[] = (
     ["Sterne", ["gaia", "hipparcos"]],
     ["Fotohimmel", ["dss2"]],
     ["Wetter", ["openmeteo"]],
-    ["Karte", ["osm"]],
+    ["Karten", ["osm"]],
+    ["Ortsnamen", ["geonames"]],
     ["Objekttexte", ["wikipedia"]],
     ["Schriften", ["fonts"]],
   ] as [string, SourceId[]][]

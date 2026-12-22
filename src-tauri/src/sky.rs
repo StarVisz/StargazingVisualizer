@@ -265,7 +265,32 @@ fn missing_data(folder: &Path) -> Vec<&'static DataFile> {
     DATA_FILES.iter().filter(|file| !usable(folder, file)).collect()
 }
 
-/// `http://himmel.localhost/dss/<HiPS-Pfad>`, `…/daten/<datei>` und `…/ziel/[<Teleskop>/]<RA>_<Dec>.jpg`
+/// Entspricht die Datei Byte für Byte dem Release? Liest sie ganz.
+fn intact(folder: &Path, file: &DataFile) -> bool {
+    std::fs::read(folder.join(file.name)).is_ok_and(|bytes| net::sha256(&bytes) == file.sha256)
+}
+
+fn damaged_data(folder: &Path) -> Vec<&'static DataFile> {
+    DATA_FILES.iter().filter(|file| !intact(folder, file)).collect()
+}
+
+/// Kleinere Fassungen der Milchstraße für PCs, auf denen sich das große Bild nicht öffnen lässt.
+const REDUCED_WIDTHS: [u32; 2] = [4096, 2048];
+
+fn reduced_width(query: Option<&str>) -> Option<u32> {
+    let width = query?.strip_prefix("breite=")?.parse().ok()?;
+    REDUCED_WIDTHS.contains(&width).then_some(width)
+}
+
+/// Der JPG-Leser nimmt auch beschädigte Dateien an und liefert dann Streifen. Lieber gar kein Bild: Dann lädt die App neu.
+fn reduced(folder: &Path, file: &DataFile, width: u32) -> Result<Vec<u8>, AppError> {
+    if !intact(folder, file) {
+        return Err(AppError::message(format!("{} ist beschädigt", file.name)));
+    }
+    Ok(astro_fits::encode_jpeg(&astro_fits::raster_preview(&folder.join(file.name), width)?, 92)?)
+}
+
+/// `http://himmel.localhost/dss/<HiPS-Pfad>`, `…/daten/<datei>[?breite=<Pixel>]` und `…/ziel/[<Teleskop>/]<RA>_<Dec>.jpg`
 pub fn handle_sky<R: Runtime>(
     context: UriSchemeContext<'_, R>,
     request: Request<Vec<u8>>,
@@ -273,6 +298,7 @@ pub fn handle_sky<R: Runtime>(
 ) {
     let app = context.app_handle().clone();
     let path = request.uri().path().to_owned();
+    let width = reduced_width(request.uri().query());
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         let response = if let Some(rest) = path.strip_prefix("/ziel/") {
@@ -289,10 +315,18 @@ pub fn handle_sky<R: Runtime>(
         } else if let Some(name) = path.strip_prefix("/daten/") {
             match DATA_FILES.iter().find(|file| file.name == name) {
                 Some(file) => {
-                    let source = state.catalog_folder().join(file.name);
-                    match tauri::async_runtime::spawn_blocking(move || std::fs::read(source)).await {
+                    let folder = state.catalog_folder();
+                    let source = folder.join(file.name);
+                    let missing = !source.is_file();
+                    let read = tauri::async_runtime::spawn_blocking(move || match width {
+                        Some(width) if file.mime == "image/jpeg" => reduced(&folder, file, width),
+                        _ => std::fs::read(source).map_err(|error| AppError::message(error.to_string())),
+                    });
+                    match read.await {
                         Ok(Ok(bytes)) => answer(StatusCode::OK, file.mime, "no-store", bytes),
-                        _ => failure(StatusCode::NOT_FOUND, "Himmelsdaten noch nicht vorhanden"),
+                        _ if missing => failure(StatusCode::NOT_FOUND, "Himmelsdaten noch nicht vorhanden"),
+                        Ok(Err(error)) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+                        Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
                     }
                 }
                 None => failure(StatusCode::BAD_REQUEST, "Ungültige Himmelsadresse"),
@@ -320,12 +354,19 @@ struct Progress {
     total: u64,
 }
 
-async fn download_data(app: &AppHandle) -> Result<(), AppError> {
+async fn download_data(app: &AppHandle, check: bool) -> Result<(), AppError> {
     let state = app.state::<AppState>();
     let folder = state.catalog_folder();
     std::fs::create_dir_all(&folder)
         .map_err(|error| AppError::message(format!("{} nicht anlegbar: {error}", folder.display())))?;
-    let todo = missing_data(&folder);
+    let todo = if check {
+        let folder = folder.clone();
+        tauri::async_runtime::spawn_blocking(move || damaged_data(&folder))
+            .await
+            .map_err(|error| AppError::message(error.to_string()))?
+    } else {
+        missing_data(&folder)
+    };
     let total: u64 = todo.iter().map(|file| file.size).sum();
     let client = net::client()?;
     let never = AtomicBool::new(false);
@@ -339,8 +380,7 @@ async fn download_data(app: &AppHandle) -> Result<(), AppError> {
                 let _ = app.emit("himmel-fortschritt", Progress { done: finished + done, total });
             }
         })
-        .await
-        .map_err(|error| AppError::message(format!("Milchstraße und Sterne fehlen noch: {error}")))?;
+        .await?;
         finished += file.size;
     }
     Ok(())
@@ -547,24 +587,28 @@ pub fn sky_status(state: State<'_, AppState>) -> Result<SkyStatus, AppError> {
 }
 
 /// Lädt Milchstraße und Sternkatalog im Hintergrund, falls sie fehlen. Meldet `himmel-fortschritt`, am Ende
-/// `himmel-fertig` oder `himmel-fehler` (deutscher Satz). Läuft schon ein Laden oder geht die App nie ins Netz,
-/// passiert nichts.
+/// `himmel-fertig` oder `himmel-fehler` (deutscher Satz). Mit `check` rechnet sie vorhandene Dateien nach und lädt
+/// beschädigte neu. `false`: Die App geht nie ins Netz und lädt nichts.
 #[tauri::command]
-pub fn download_sky_data(app: AppHandle) {
+pub fn download_sky_data(app: AppHandle, check: bool) -> bool {
     let state = app.state::<AppState>();
     let sky = &state.sky;
-    if sky.never_online || sky.downloading.swap(true, Ordering::AcqRel) {
-        return;
+    if sky.never_online {
+        return false;
+    }
+    if sky.downloading.swap(true, Ordering::AcqRel) {
+        return true;
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let result = download_data(&app).await;
+        let result = download_data(&app, check).await;
         app.state::<AppState>().sky.downloading.store(false, Ordering::Release);
         let _ = match result {
             Ok(()) => app.emit("himmel-fertig", ()),
             Err(error) => app.emit("himmel-fehler", error.to_string()),
         };
     });
+    true
 }
 
 /// Objekte, Sterne und Sternbilder zu einer Eingabe. Ohne Objektkatalog nur Sternbilder.
@@ -593,6 +637,14 @@ pub fn constellation_figures() -> Figures {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_two_reduced_widths_are_served() {
+        assert_eq!(reduced_width(Some("breite=4096")), Some(4096));
+        for query in [None, Some(""), Some("breite=8192"), Some("breite=0"), Some("breite=99999"), Some("breite=x")] {
+            assert_eq!(reduced_width(query), None, "{query:?}");
+        }
+    }
 
     #[test]
     fn only_known_sky_addresses_are_accepted() {

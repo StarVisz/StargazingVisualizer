@@ -11,12 +11,30 @@ export interface MapInfo {
   dataDate: string | null;
 }
 
-export interface MapStatus {
-  info: MapInfo | null;
-  /** `null`: Es gibt gerade keine Karte zum Herunterladen */
-  downloadBytes: number | null;
-  loading: boolean;
+/** Ein Kartenpaket. `broken`: Die Datei ist da, lässt sich aber nicht lesen. */
+export interface MapPackage {
+  id: string;
+  name: string;
+  detail: string;
+  state: "missing" | "waiting" | "loading" | "ready" | "broken";
+  /** Auf der Platte oder als Download. `null`: Zum Herunterladen gibt es das Paket noch nicht */
+  bytes: number | null;
+  dataDate: string | null;
   problem: string | null;
+}
+
+export interface MapStatus {
+  /** Alle vorhandenen Karten zusammen, `null` ohne Karte */
+  info: MapInfo | null;
+  packages: MapPackage[];
+}
+
+/** Ein Ort aus der eingebauten Liste (crates/astro-places), ohne Koordinaten */
+export interface TownHit {
+  id: number;
+  name: string;
+  country: string;
+  region: string;
 }
 
 /** Genauer Ort eines Standorts. Nur für die Kartenansicht, nirgends sonst verwenden. */
@@ -24,18 +42,22 @@ export interface PlacePosition {
   id: number;
   latitude: number;
   longitude: number;
+  /** Kennung des Kartenpakets, das diese Gegend am genauesten zeigt */
+  package: string | null;
 }
 
-/** Die Kartendatei auf der Platte: vorhanden, wird geladen oder fehlt. */
+/** Die Karten auf der Platte und was es noch zu laden gibt. */
 class MapData {
   status = $state.raw<MapStatus | null>(null);
-  progress = $state.raw<{ done: number; total: number } | null>(null);
+  /** Ändert sich nur mit den Karten selbst: Sonst baute sich die Ansicht bei jedem Klick auf „Laden“ neu auf. */
+  info = $state.raw<MapInfo | null>(null);
+  progress = $state.raw<{ id: string; done: number; total: number } | null>(null);
   #listening = false;
 
   async load() {
     if (!this.#listening) {
       this.#listening = true;
-      await listen<{ done: number; total: number }>("karte-fortschritt", ({ payload }) => (this.progress = payload));
+      await listen<{ id: string; done: number; total: number }>("karte-fortschritt", ({ payload }) => (this.progress = payload));
       await listen("karte-fertig", () => {
         this.progress = null;
         void this.load();
@@ -47,16 +69,19 @@ class MapData {
       });
     }
     const status = await app.attempt(api.mapStatus);
-    // Nur bei echter Änderung ersetzen, sonst baute sich die Karte neu auf und verlöre ihren Ausschnitt.
-    if (status && JSON.stringify(status) !== JSON.stringify(this.status)) this.status = status;
+    if (!status) return;
+    this.status = status;
+    if (JSON.stringify(status.info) !== JSON.stringify(this.info)) this.info = status.info;
   }
 
-  async download() {
-    await app.attempt(api.mapDownload);
+  download = (id: string) => this.#change(() => api.mapDownload(id));
+  cancel = (id: string) => this.#change(() => api.mapCancel(id));
+  remove = (id: string) => this.#change(() => api.mapRemove(id));
+
+  async #change(action: () => Promise<void>) {
+    await app.attempt(action);
     await this.load();
   }
-
-  cancel = () => app.attempt(api.mapCancel);
 }
 
 export const map = new MapData();

@@ -3,7 +3,7 @@
 //
 // Aufbau der Kacheln: Protomaps Basemap 4 (https://docs.protomaps.com/basemaps/layers), Daten von OpenStreetMap.
 
-import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification, VectorSourceSpecification } from "maplibre-gl";
 
 const COLORS = {
   land: "#121722",
@@ -171,6 +171,7 @@ const TILES = "http://karte.localhost/{z}/{x}/{y}.mvt";
 
 export const mapStyle = (minZoom: number, maxZoom: number, bounds: [number, number, number, number]): StyleSpecification => ({
   version: 8,
-  sources: { karte: { type: "vector", tiles: [TILES], minzoom: minZoom, maxzoom: maxZoom, bounds } },
+  // `sparse`: Wo keine genaue Karte liegt, vergrößert MapLibre die Weltkarte, statt ein Loch zu lassen.
+  sources: { karte: { type: "vector", tiles: [TILES], minzoom: minZoom, maxzoom: maxZoom, bounds, sparse: true } as VectorSourceSpecification },
   layers: [{ id: "grund", type: "background", paint: { "background-color": COLORS.outside } }, ...layers("karte")],
 });

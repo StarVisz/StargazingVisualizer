@@ -93,9 +93,20 @@ export class SkyRenderer {
     this.#changed();
   }
 
+  /** Wirft, wenn der Grafikspeicher nicht reicht. WebGL meldet das nicht von selbst, der Himmel bliebe einfach schwarz. */
   setMilkyWay(image: ImageBitmap): void {
-    if (this.#milkyWay) this.#gl.deleteTexture(this.#milkyWay);
-    this.#milkyWay = this.#texture(image, this.#gl.REPEAT);
+    const gl = this.#gl;
+    if (this.#milkyWay) gl.deleteTexture(this.#milkyWay);
+    this.#milkyWay = null;
+    // Alte Fehler abholen, damit die Abfrage danach nur dieses Bild betrifft.
+    for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++);
+    const texture = this.#texture(image, gl.REPEAT);
+    const error = gl.getError();
+    if (error !== gl.NO_ERROR) {
+      gl.deleteTexture(texture);
+      throw new Error(`Der Grafikspeicher reicht nicht (Fehler ${error}, ${image.width} Pixel)`);
+    }
+    this.#milkyWay = texture;
     this.invalidate();
   }
 

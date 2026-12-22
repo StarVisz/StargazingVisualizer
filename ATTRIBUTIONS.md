@@ -33,14 +33,14 @@ Die Kataloge lädt die App beim ersten Start von [seiza](https://github.com/thea
 | Entfernungen | CDS/SIMBAD (Wenger et al. 2000) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | Galaxien mit Rotverschiebung | NED-LVS, NASA/IPAC Extragalactic Database (Cook et al. 2023), [DOI 10.26132/NED8](https://doi.org/10.26132/NED8) | gemeinfrei, Zitat erbeten |
 
-## Karte der Standorte
+## Karten der Standorte
 
-Nichts davon liegt im Repo. `werkzeuge/karte-bauen.ps1` schneidet die Karte aus einem Tagesstand von Protomaps.
+Nichts davon liegt im Repo. `werkzeuge/karte-bauen.ps1` schneidet die Kartenpakete aus einem Tagesstand von Protomaps, welche es gibt, steht in `src-tauri/karten.json`.
 
 | Was | Quelle | Bedingungen |
 |---|---|---|
 | Kartendaten | [© OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), Kacheln aufbereitet als [Protomaps Basemap](https://docs.protomaps.com/basemaps/downloads) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): Quelle an der Karte nennen |
-| In der Datei enthalten | [Natural Earth](https://www.naturalearthdata.com/). Ebene `landcover`, von der App nicht gezeigt: © ESA WorldCover project 2020 / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium, vereinfacht durch die Daylight Map Distribution | gemeinfrei und [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| In den Dateien enthalten | [Natural Earth](https://www.naturalearthdata.com/). Ebene `landcover`, von der App nicht gezeigt: © ESA WorldCover project 2020 / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium, vereinfacht durch die Daylight Map Distribution | gemeinfrei und [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Darstellung | [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) | BSD-3-Clause |
 
 ## Im Repo enthaltene Daten
@@ -49,6 +49,7 @@ Nichts davon liegt im Repo. `werkzeuge/karte-bauen.ps1` schneidet die Karte aus 
 |---|---|---|
 | `crates/astro-sky/data/sternbildgrenzen.txt` | Roman 1987 (CDS VI/42), übernommen aus [Astropy](https://www.astropy.org/) | BSD-3-Clause, Wortlaut unten |
 | `crates/astro-sky/data/objekte_de.csv` | deutsche Namen, zum Teil aus der Wikipedia-Liste [„Liste von Eigennamen von Deep-Sky-Objekten“](https://de.wikipedia.org/wiki/Liste_von_Eigennamen_von_Deep-Sky-Objekten) (Autoren in der Versionsgeschichte) und aus Wikidata, ausgewählt und ergänzt | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de), **nicht MIT** |
+| `crates/astro-places/data/orte.txt.gz` | Ortsnamen und Koordinaten aus [GeoNames](https://www.geonames.org/), bearbeitet: ausgewählt, gekürzt und auf 0,001° gerundet mit `werkzeuge/orte-bauen.py` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), **nicht MIT** |
 | `crates/astro-sky/data/sternbilder.csv`, `ziele.csv` | eigene Zusammenstellung gebräuchlicher Namen und Ziele | MIT |
 | `docs/bilder/` | Bildschirmfotos der App | im [README](README.md#bilder-auf-dieser-seite), **nicht MIT** |
 

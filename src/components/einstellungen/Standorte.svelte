@@ -1,16 +1,18 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { ask } from "@tauri-apps/plugin-dialog";
   import { addPlace, movePlace, placePositions, planDefaultPlace, planPlace, planSavePlace, removePlace } from "../../lib/api";
   import { app } from "../../lib/app.svelte";
-  import { frameCount, integer } from "../../lib/format";
-  import { map, parseCoordinates, type PlacePosition } from "../../lib/karte/karte.svelte";
+  import { bytes, frameCount, integer } from "../../lib/format";
+  import { map, type PlacePosition, type TownHit } from "../../lib/karte/karte.svelte";
   import { privacy } from "../../lib/orte.svelte";
   import { DIRECTION_NAMES } from "../../lib/planung/nacht";
   import { PlaceWriter } from "../../lib/planung/ortsschreiber";
   import { plan, placeName } from "../../lib/planung/planung.svelte";
   import type { DirectionChoice, PlaceCard, PlaceDetail, PlaceSettings } from "../../lib/planung/types";
+  import Ortseingabe from "../Ortseingabe.svelte";
   import Sichtfenster from "../planung/Sichtfenster.svelte";
+  import Kartenpakete from "./Kartenpakete.svelte";
   import StandortKarte from "./StandortKarte.svelte";
 
   const NEXT: Record<DirectionChoice, DirectionChoice> = { learned: "free", free: "blocked", blocked: "learned" };
@@ -21,11 +23,12 @@
   let positions = $state.raw<PlacePosition[]>([]);
   /** Der nächste Klick auf die Karte setzt einen neuen Standort */
   let placing = $state(false);
-  let typed = $state("");
-  let wrong = $state(false);
+  /** Gerade angelegt: Sobald seine Nadel da ist, springt die Karte dorthin. */
+  let fresh = $state<number | null>(null);
   let view = $state<StandortKarte | null>(null);
 
-  $effect(() => {
+  // Einmal beim Öffnen, nicht als Effekt: Ohne Standort liefert jedes Laden eine neue leere Liste und stieße das nächste an.
+  onMount(() => {
     void map.load();
     // In den Einstellungen kann man landen, ohne je in der Planung gewesen zu sein.
     if (!plan.places.length) void plan.load();
@@ -36,7 +39,6 @@
     void plan.places;
     if (privacy.hidden) {
       positions = [];
-      typed = "";
       return;
     }
     let current = true;
@@ -53,8 +55,19 @@
     }),
   );
 
+  $effect(() => {
+    if (fresh === null || !view || !pins.some((pin) => pin.id === fresh)) return;
+    view.show(fresh);
+    fresh = null;
+  });
+
   const known = (wanted: number | null | undefined) => plan.places.find((place) => place.id === wanted)?.id;
   const id = $derived(known(chosen) ?? known(plan.tonight?.place.id) ?? plan.places[0]?.id ?? null);
+  /** Karte, die für den gewählten Standort noch fehlt */
+  const suggested = $derived.by(() => {
+    const wanted = positions.find((one) => one.id === id)?.package;
+    return map.status?.packages.find((one) => one.id === wanted && one.state === "missing" && one.bytes !== null) ?? null;
+  });
 
   $effect(() => {
     void plan.places;
@@ -126,21 +139,23 @@
     await plan.load();
   }
 
-  async function place(latitude: number, longitude: number) {
+  async function place(create: () => Promise<number>): Promise<number | undefined> {
     commitName();
     placing = false;
-    const added = await writer.run(() => app.attempt(() => addPlace(latitude, longitude, null)));
-    if (added === undefined) return;
+    const added = await writer.run(() => app.attempt(create));
+    if (added === undefined) return undefined;
     writer.added(added);
-    typed = "";
     chosen = added;
     await plan.load();
+    return added;
   }
 
-  async function submit() {
-    const position = parseCoordinates(typed);
-    wrong = position === null;
-    if (position) await place(position.latitude, position.longitude);
+  async function enter(create: () => Promise<number>, town: TownHit | null): Promise<boolean> {
+    const added = await place(create);
+    if (added === undefined) return false;
+    if (map.info) fresh = added;
+    if (town) app.say(`${town.name} ist angelegt.${map.info ? " Zieh die Nadel auf der Karte dorthin, wo du wirklich stehst." : ""}`, "info");
+    return true;
   }
 
   async function move(from: number, latitude: number, longitude: number) {
@@ -174,8 +189,6 @@
     if (plan.place === gone) plan.place = null;
     await plan.load();
   }
-
-  const gigabytes = (bytes: number) => `${(bytes / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 })} GB`;
 
   const days = (card: PlaceCard) => (card.nights === 1 ? "1 Nacht" : `${integer(card.nights)} Nächte`);
   const distance = (card: PlaceCard) =>
@@ -219,26 +232,17 @@
         </p>
       {/each}
       <div class="neu">
-        {#if map.status?.info && !privacy.hidden}
+        {#if map.info && !privacy.hidden}
           <button class="knopf" class:haupt={placing} onclick={() => (placing = !placing)}>
             {placing ? "Klick auf die Karte …" : "Standort auf der Karte setzen"}
           </button>
         {/if}
         {#if !privacy.hidden}
-        <label>
-          <span class="grau">oder Koordinaten eintippen</span>
-          <input
-            class="feld"
-            class:falsch={wrong}
-            placeholder="50,123 10,456"
-            bind:value={typed}
-            oninput={() => (wrong = false)}
-            onkeydown={(event) => event.key === "Enter" && void submit()}
-          />
-        </label>
+          <div class="eingabe">
+            <span class="grau">{map.info ? "oder tipp einen Ort oder Koordinaten ein" : "Tipp einen Ort oder Koordinaten ein"}</span>
+            <Ortseingabe onadd={enter} />
+          </div>
         {/if}
-        {#if wrong}<p class="rot">So nicht lesbar. Beispiel: 50,123 10,456 (Breite, Länge)</p>
-        {:else if typed.trim()}<button class="knopf" onclick={() => void submit()}>Hier anlegen</button>{/if}
       </div>
     </div>
 
@@ -248,40 +252,34 @@
           <p>Deine Orte sind verborgen.</p>
           <button class="knopf" onclick={() => privacy.set(false)}>Wieder zeigen</button>
         </div>
-      {:else if map.status?.info}
+      {:else if map.info}
         <StandortKarte
           bind:this={view}
-          info={map.status.info}
+          info={map.info}
           {pins}
           selected={id}
           {placing}
           onselect={select}
-          onplace={(latitude, longitude) => void place(latitude, longitude)}
+          onplace={(latitude, longitude) => void place(() => addPlace(latitude, longitude, null))}
           onmove={(place, latitude, longitude) => void move(place, latitude, longitude)}
         />
       {:else if map.status}
         <div class="statt">
-          {#if map.status.loading}
-            <p>
-              Karte wird geladen{#if map.progress}: {gigabytes(map.progress.done)} von {gigabytes(map.progress.total)}{/if}
-            </p>
-            <button class="knopf" onclick={() => void map.cancel()}>Abbrechen</button>
-          {:else if map.status.problem}
-            <p class="rot">{map.status.problem}</p>
-          {:else if map.status.downloadBytes !== null}
-            <p>Mit der Karte von Deutschland siehst du, wo deine Standorte liegen.</p>
-            <p class="grau">
-              Sie wird einmal geladen ({gigabytes(map.status.downloadBytes)}) und liegt dann auf deinem PC. So erfährt niemand, welche Gegend du dir ansiehst.
-            </p>
-            <button class="knopf haupt" onclick={() => void map.download()}>Karte laden</button>
-          {:else}
-            <p>Die Karte von Deutschland liegt noch nicht auf diesem PC.</p>
-            <p class="grau">Zum Herunterladen gibt es sie erst mit der Veröffentlichung der App. Standorte lassen sich trotzdem mit Koordinaten anlegen.</p>
-          {/if}
+          <p>Mit einer Karte siehst du, wo deine Standorte liegen.</p>
+          <p class="grau">Wähl unten, welche Gegend du brauchst. Standorte lassen sich auch ohne Karte anlegen.</p>
         </div>
       {/if}
     </div>
   </div>
+  {#if !privacy.hidden && map.status}
+    {#if suggested}
+      <p class="passend">
+        Für diese Gegend gibt es eine genaue Karte: {suggested.name}.
+        <button class="knopf" onclick={() => suggested && void map.download(suggested.id)}>Laden ({bytes(suggested.bytes ?? 0)})</button>
+      </p>
+    {/if}
+    <Kartenpakete />
+  {/if}
   <label class="schalter">
     <input type="checkbox" checked={privacy.hidden} onchange={(event) => privacy.set(event.currentTarget.checked)} />
     <span>Orte verbergen <span class="grau">Blendet die Karte und die Namen deiner Standorte in der ganzen App aus, zum Beispiel für Screenshots.</span></span>
@@ -389,13 +387,15 @@
     font-size: 12.5px;
   }
 
-  .rot {
-    color: var(--rot);
-    font-size: 12.5px;
+  .eingabe {
+    width: 100%;
   }
 
-  .falsch {
-    border-color: var(--rot);
+  .passend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 14px;
   }
 
   .karte {

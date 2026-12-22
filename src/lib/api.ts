@@ -53,7 +53,7 @@ import type {
   Wish,
   YearPlan,
 } from "./planung/types";
-import type { MapStatus, PlacePosition } from "./karte/karte.svelte";
+import type { MapStatus, PlacePosition, TownHit } from "./karte/karte.svelte";
 import type { ScopeView } from "./teleskope.svelte";
 import type { HorizonFrame } from "./planung/horizont";
 import type { Wcs } from "./sky/wcs";
@@ -216,7 +216,8 @@ export interface SkyStatus {
   offline: boolean;
 }
 export const skyStatus = () => invoke<SkyStatus>("sky_status");
-export const downloadSkyData = () => invoke<void>("download_sky_data");
+/** `check`: vorhandene Dateien nachrechnen und beschädigte neu laden. `false`: Die App geht gerade nicht ins Netz. */
+export const downloadSkyData = (check = false) => invoke<boolean>("download_sky_data", { check });
 
 export interface SearchHit {
   kind: "object" | "star" | "constellation";
@@ -326,8 +327,14 @@ export const openUpdatePage = (version: string) => invoke<void>("open_update_pag
 /** Seite von OpenStreetMap zu Urhebern und Lizenz */
 export const openMapSource = () => invoke<void>("open_map_source");
 export const mapStatus = () => invoke<MapStatus>("map_status");
-export const mapDownload = () => invoke<void>("map_download");
-export const mapCancel = () => invoke<void>("map_cancel");
+/** Lädt ein Kartenpaket, mehrere nacheinander */
+export const mapDownload = (id: string) => invoke<void>("map_download", { id });
+export const mapCancel = (id: string) => invoke<void>("map_cancel", { id });
+export const mapRemove = (id: string) => invoke<void>("map_remove", { id });
+/** Orte aus der eingebauten Liste, ohne Internet */
+export const searchTowns = (query: string) => invoke<TownHit[]>("search_towns", { query });
+/** Setzt einen Standort in die Mitte eines Orts, er heißt zunächst wie der Ort. */
+export const addTown = (town: number) => invoke<number>("add_town", { town });
 /** Genaue Orte, nur für die Kartenansicht in den Einstellungen */
 export const placePositions = () => invoke<PlacePosition[]>("place_positions");
 export const addPlace = (latitude: number, longitude: number, name: string | null) =>

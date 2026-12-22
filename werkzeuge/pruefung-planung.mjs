@@ -202,11 +202,23 @@ export default async ({ ev, wait, shot, click, sleep, cmd, daten }) => {
 
   // ---- Eigener Standort, Karte, Verbergen ----
   const before59 = await invoke("plan_places");
-  await type(".neu input", "Garten");
+  await type(".neu input", "50 Nord");
   await cmd("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
   await sleep(200);
   check("Unlesbare Koordinaten werden abgelehnt", (await text(".neu .rot")).startsWith("So nicht lesbar"));
-  await type(".neu input", "50,05 10,1");
+  await type(".neu input", "Fuld");
+  await wait(`document.querySelectorAll(".neu [role=option]").length > 0`);
+  check("Ort wird vorgeschlagen", (await text(".neu [role=option]")).startsWith("Fulda"), (await text(".neu [role=option]")).replace(/\s+/g, " "));
+  await cmd("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter" });
+  await wait(`document.querySelectorAll(".karten .karte").length === ${before59.length + 1}`);
+  const town = (await invoke("plan_places")).find((place) => place.manual);
+  check("Standort heißt wie der Ort", town?.name === "Fulda");
+  await invoke("remove_place", { place: town.id });
+  // Die Oberfläche weiß davon nichts, erst die Planung liest die Standorte neu.
+  await click("nav button", "Planung");
+  await click("nav button", "Einstellungen");
+  await wait(`document.querySelectorAll(".karten .karte").length === ${before59.length}`);
+  await type(".neu input", "50.05, 10.1");
   await sleep(100);
   await click(".neu button", "Hier anlegen");
   await wait(`document.querySelectorAll(".karten .karte").length === ${before59.length + 1}`);

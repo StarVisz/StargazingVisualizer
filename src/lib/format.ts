@@ -33,6 +33,9 @@ export function bytes(value: number): string {
   return `${zahl(size, unit >= 3 && size < 100 ? 1 : 0)} ${units[unit]}`;
 }
 
+/** Fortschritt beim Laden, immer in derselben Einheit, damit die Zahl nicht springt */
+export const megabytes = (value: number) => `${integer(value / 1e6)} MB`;
+
 /** `≈ 7,5 Tsd. Lj`, `≈ 2,4 Mio. Lj`, `440 Lj` */
 export function distance(lightYears: number): string {
   const rounded = Number(lightYears.toPrecision(2));

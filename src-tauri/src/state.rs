@@ -63,6 +63,7 @@ impl AppState {
             eprintln!("Auftragsbuch nicht lesbar: {error}");
         }
         let sky_limit = crate::sky::stored_limit(&library);
+        crate::maps::remove_leftovers(&catalogs);
         Ok(AppState {
             library: Arc::new(library),
             archive: crate::archive::ArchiveState::default(),

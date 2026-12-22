@@ -1,22 +1,23 @@
 <script lang="ts">
   // Erster Start: Was die App nicht selbst wissen kann, fragt sie hier einmal ab. Alles steht später in den Einstellungen.
   import { open } from "@tauri-apps/plugin-dialog";
-  import { addPlace, getRoots, setRoots } from "../lib/api";
+  import { getRoots, setRoots } from "../lib/api";
   import { app } from "../lib/app.svelte";
-  import { parseCoordinates } from "../lib/karte/karte.svelte";
+  import type { TownHit } from "../lib/karte/karte.svelte";
   import { plan } from "../lib/planung/planung.svelte";
   import { guide } from "../lib/rundgang/rundgang.svelte";
   import { scopes } from "../lib/teleskope.svelte";
   import type { RootRole, RootStatus } from "../lib/types";
   import Teleskope from "./einstellungen/Teleskope.svelte";
   import Wetter from "./einstellungen/Wetter.svelte";
+  import Ortseingabe from "./Ortseingabe.svelte";
 
   const STEPS = ["Willkommen", "Teleskop", "Ordner", "Standort", "Wetter", "Fertig"] as const;
   let index = $state(0);
   let roots = $state.raw<RootStatus[]>([]);
-  let typed = $state("");
-  let placed = $state(false);
-  let wrong = $state(false);
+  let entry = $state<Ortseingabe | null>(null);
+  /** Was gerade angelegt wurde, `null`: noch nichts */
+  let placed = $state<string | null>(null);
   let dialog: HTMLDivElement;
 
   const step = $derived(STEPS[index]!);
@@ -67,14 +68,16 @@
   }
 
   async function advance() {
-    if (step === "Standort" && typed.trim() && !placed) {
-      const position = parseCoordinates(typed);
-      wrong = position === null;
-      if (!position) return;
-      if ((await app.attempt(() => addPlace(position.latitude, position.longitude, null))) === undefined) return;
-      placed = true;
-    }
+    if (step === "Standort" && entry && !(await entry.submit())) return;
     index += 1;
+  }
+
+  async function addPlace(create: () => Promise<number>, town: TownHit | null): Promise<boolean> {
+    if ((await app.attempt(create)) === undefined) return false;
+    placed = town ? [town.name, town.region].filter(Boolean).join(", ") : "Standort";
+    // Das Eingabefeld verschwindet, der Tastaturfokus soll nicht hinter den Dialog fallen.
+    dialog.querySelector<HTMLButtonElement>(".weiter")?.focus();
+    return true;
   }
 
   function finish(tour: boolean) {
@@ -136,19 +139,15 @@
             Das Seestar speichert den Ort in jeder Aufnahme, die App übernimmt ihn dann von selbst. Hast du noch keine Aufnahmen, gib ihn hier an.
           {/if}
         </p>
-        <p class="grau">In Google Maps oder OpenStreetMap findest du die Koordinaten mit einem Rechtsklick auf die Stelle. Sie bleiben auf deinem PC.</p>
-        <input
-          class="feld"
-          class:falsch={wrong}
-          disabled={placed}
-          placeholder="50,123 10,456"
-          aria-label="Breite und Länge"
-          bind:value={typed}
-          oninput={() => (wrong = false)}
-          onkeydown={(event) => event.key === "Enter" && void next()}
-        />
-        {#if wrong}<p class="rot">So nicht lesbar. Beispiel: 50,123 10,456 (erst Breite, dann Länge)</p>{/if}
-        {#if placed}<p class="gold">Standort angelegt. Einen Namen gibst du ihm in den Einstellungen.</p>{/if}
+        <p class="grau">
+          Dein Ort oder der nächste größere reicht für den Anfang. Genauer geht es mit Koordinaten, zum Beispiel aus Google Maps oder OpenStreetMap
+          per Rechtsklick auf die Stelle. Was du hier eingibst, bleibt auf deinem PC.
+        </p>
+        {#if placed}
+          <p class="gold">{placed} ist angelegt. Namen und genaue Stelle änderst du jederzeit in den Einstellungen.</p>
+        {:else}
+          <Ortseingabe bind:this={entry} onadd={addPlace} />
+        {/if}
       {:else if step === "Wetter"}
         <h1 id="einrichtung-titel">Soll die Planung klare Nächte zeigen?</h1>
         <Wetter />
@@ -291,26 +290,12 @@
     color: var(--rot);
   }
 
-  .feld {
-    width: 280px;
-  }
-
-  .falsch {
-    border-color: var(--rot);
-  }
-
   .grau {
     color: var(--grau);
   }
 
   .gold {
     color: var(--gold);
-  }
-
-  .rot {
-    margin-top: 8px;
-    color: var(--rot);
-    font-size: 13px;
   }
 
   .fuss {

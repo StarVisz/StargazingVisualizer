@@ -36,6 +36,14 @@
   const markers = new Map<number, maplibre.Marker>();
   /** Beim ersten Mal alle Standorte zeigen, später bleibt der Ausschnitt, wie der Nutzer ihn hat. */
   let framed = false;
+  /** Ausschnitt vor dem Neuaufbau, wenn eine Karte dazukommt oder wegfällt */
+  let last: { center: maplibre.LngLat; zoom: number } | null = null;
+
+  /** Ohne Standorte: die ganze Karte, bei der Welt nur Europa. */
+  function start(): maplibre.LngLatBoundsLike {
+    const [west, south, east, north] = info.bounds;
+    return east - west > 100 ? [-11, 36, 30, 60] : [west, south, east, north];
+  }
 
   $effect(() => {
     let one: maplibre.Map;
@@ -43,10 +51,10 @@
       one = new maplibre.Map({
         container,
         style: mapStyle(info.minZoom, info.maxZoom, info.bounds),
-        center: [10.4, 51.2],
-        zoom: 5.2,
+        ...(last ?? { bounds: start() }),
         maxZoom: 18,
-        minZoom: 4,
+        minZoom: 1,
+        renderWorldCopies: false,
         attributionControl: false,
         dragRotate: false,
         pitchWithRotate: false,
@@ -63,9 +71,12 @@
       if (placing) onplace(event.lngLat.lat, event.lngLat.lng);
     });
     one.on("move", declutter);
-    framed = false;
+    // Ohne Zahlen: MapLibre nennt in der Meldung die Kachel und damit die Gegend, die der Nutzer ansieht.
+    one.on("error", ({ error }) => console.warn("Karte:", error.message.replace(/\d+/g, "…")));
+    framed = last !== null;
     view = one;
     return () => {
+      last = { center: one.getCenter(), zoom: one.getZoom() };
       markers.clear();
       one.remove();
       view = null;

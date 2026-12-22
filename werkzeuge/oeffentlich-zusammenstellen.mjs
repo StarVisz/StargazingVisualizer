@@ -9,6 +9,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 
 const root = path.resolve(import.meta.dirname, "..");
 const target = path.resolve(process.argv[2] ?? path.join(root, "target", "oeffentlich"));
@@ -80,14 +81,16 @@ for (const file of taken) {
     if (METADATA.test(raw) || (user && raw.includes(user))) problems.push(`${file}: Bild enthält Aufnahmedaten oder Text`);
     continue;
   }
-  if (!TEXTS.test(file)) {
+  // Gepackte Texte (Ortsliste) durchsucht das Skript ausgepackt.
+  const packed = file.endsWith(".gz");
+  if (!TEXTS.test(packed ? file.slice(0, -3) : file)) {
     problems.push(`${file}: unbekannte Dateiart, lässt sich nicht durchsuchen`);
     continue;
   }
   if (file === "werkzeuge/oeffentlich-zusammenstellen.mjs") continue;
   // Fremde Lizenztexte: Copyright-Vermerke samt Adressen der Urheber müssen im Wortlaut bleiben.
   const license = LICENSE_TEXTS.test(file);
-  content
+  (packed ? zlib.gunzipSync(content) : content)
     .toString("utf8")
     .split("\n")
     .forEach((line, index) => {

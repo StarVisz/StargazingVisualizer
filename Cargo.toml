@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "src-tauri"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -20,6 +20,7 @@ astro-sky = { path = "crates/astro-sky" }
 astro-import = { path = "crates/astro-import" }
 astro-index = { path = "crates/astro-index" }
 astro-map = { path = "crates/astro-map" }
+astro-places = { path = "crates/astro-places" }
 fast_image_resize = { version = "6.2", features = ["rayon"] }
 flate2 = "1.1.11"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "tiff", "rayon"] }

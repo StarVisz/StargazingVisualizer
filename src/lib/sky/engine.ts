@@ -5,6 +5,7 @@
 // Oberfläche geht nie selbst ins Netz.
 
 import { Camera, dot, fovOf, halfWidthOf, MIN_FOV, skyOf, vectorOf, type Vector } from "./camera";
+import { largestMilkyWay, NotThere, type Missing } from "./nachladen";
 import { SkyRenderer, type PhotoStyle } from "./renderer";
 import { parseStars } from "./stars";
 import type { Wcs } from "./wcs";
@@ -46,8 +47,8 @@ export interface SkyEngine {
   render(now: number): void;
   /** Gibt Kacheln frei, die gerade nicht im Ausschnitt liegen. Beim Verschieben kommen sie aus dem Speicher auf der Platte. */
   releaseHiddenTiles(): void;
-  /** Holt Milchstraße und Sterne. Liefert, was fehlt, leer wenn alles da ist. */
-  loadData(): Promise<string[]>;
+  /** Holt Milchstraße und Sterne. Liefert, was fehlt und warum, leer wenn alles da ist. */
+  loadData(): Promise<Missing[]>;
   /**
    * Blendet ein Foto ein und wartet, bis es im Grafikspeicher liegt. `wcs` gilt für die volle Bildgröße, die Vorschau
    * füllt sie ganz. `area` ist das Bildfeld in Quadratgrad: Kleinere Fotos liegen immer über größeren.
@@ -82,6 +83,7 @@ interface Flight {
 /** Bild aus einer Antwort, außerhalb des Hauptthreads dekodiert */
 async function picture(url: string, options?: ImageBitmapOptions): Promise<ImageBitmap> {
   const response = await fetch(url);
+  if (response.status === 404) throw new NotThere(await response.text());
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
   return createImageBitmap(await response.blob(), options);
 }
@@ -217,7 +219,15 @@ export function createSky(container: HTMLElement, view: View): SkyEngine {
     },
     { signal, passive: false },
   );
-  canvas.addEventListener("webglcontextlost", (event) => event.preventDefault(), { signal });
+  let losses = 0;
+  canvas.addEventListener(
+    "webglcontextlost",
+    (event) => {
+      event.preventDefault();
+      losses += 1;
+    },
+    { signal },
+  );
   canvas.addEventListener(
     "webglcontextrestored",
     () => {
@@ -310,24 +320,28 @@ export function createSky(container: HTMLElement, view: View): SkyEngine {
     render: (now) => renderer.draw(camera, devicePixelRatio, now),
     releaseHiddenTiles: () => renderer.releaseHiddenTiles(camera, devicePixelRatio),
     async loadData() {
-      const missing: string[] = [];
+      const missing: Missing[] = [];
       const target = renderer;
       const attempt = async (what: string, work: () => Promise<void>) => {
         try {
           await work();
         } catch (error) {
-          missing.push(what);
+          missing.push({ what, reason: error instanceof Error ? error.message : String(error) });
           console.error(`${what}:`, error);
         }
       };
       await Promise.all([
-        attempt("Milchstraße", async () => {
-          // 8192 Pixel breit: Ältere Grafikkarten nehmen nur 4096.
-          const limit = target.maxTextureSize;
-          const image = await picture(`${DATA}/milchstrasse-8k.jpg`, limit < 8192 ? { resizeWidth: limit, resizeHeight: limit / 2, resizeQuality: "high" } : undefined);
-          target.setMilkyWay(image);
-          image.close();
-        }),
+        attempt("Milchstraße", () =>
+          // Hat der Grafiktreiber schon zweimal alles verworfen, ist sein Speicher wohl zu klein für das große Bild.
+          largestMilkyWay(losses > 1 ? 4096 : target.maxTextureSize, async (query) => {
+            const image = await picture(`${DATA}/milchstrasse-8k.jpg${query}`);
+            try {
+              target.setMilkyWay(image);
+            } finally {
+              image.close();
+            }
+          }),
+        ),
         attempt("Sterne", async () => {
           const response = await fetch(`${DATA}/sterne.bin`);
           if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);

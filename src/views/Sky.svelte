@@ -26,7 +26,7 @@
   import Zeitregler from "../components/planung/Zeitregler.svelte";
   import { app, title } from "../lib/app.svelte";
   import { dialogOpen } from "../lib/dialog";
-  import { duration, integer, longDate } from "../lib/format";
+  import { duration, integer, longDate, megabytes } from "../lib/format";
   import { drawPlacements, loadLabelFonts, measureLabel } from "../lib/labels/draw";
   import { type DrawnLabel, type Frame, labelAt, type LabelItem, type TextSize, placeLabels as placeObjects } from "../lib/labels/engine";
   import { type LabelText, objectText, type Prepared, starText } from "../lib/labels/prepare";
@@ -37,6 +37,7 @@
   import { dragged, insidePlan, positionAngle, type FramePlan } from "../lib/planung/rahmen";
   import type { PlaceDetail } from "../lib/planung/types";
   import { FrameLoop } from "../lib/sky/bildschleife";
+  import { missingText, Retry, type Missing } from "../lib/sky/nachladen";
   import { createSky, type SkyEngine, type View } from "../lib/sky/engine";
   import { changeLook, MIN_OPACITY, PLAIN, readLooks, styleOf, writeLooks, type PhotoLook } from "../lib/sky/fotostil";
   import {
@@ -140,8 +141,14 @@
   let total = $state(0);
   let failed = $state(0);
   let status = $state.raw<SkyStatus | null>(null);
-  /** Milchstraße oder Sterne, die sich nicht laden ließen */
-  let missing = $state.raw<string[]>([]);
+  /** Milchstraße oder Sterne, die sich nicht zeigen lassen */
+  let missing = $state.raw<Missing[]>([]);
+  const dataRetry = new Retry();
+  /** Für diese Dateien hat der Himmel das Öffnen schon versucht, noch einmal hilft erst nach neuem Laden. */
+  let opened = false;
+  /** Dateien, die da sind und sich nicht öffnen lassen, rechnet die App einmal von selbst nach. */
+  let checked = false;
+  let dataTurn = 0;
   let lastData = 0;
   let looks = $state.raw(readLooks(localStorage.getItem(LOOKS_KEY)));
   /** Ausgeblendete Fotos blass zeigen, um sie zurückzuholen */
@@ -223,7 +230,7 @@
   // Milchstraße und Sterne sind gerade fertig geladen worden.
   $effect(() => {
     const revision = app.skyDataRevision;
-    if (revision !== lastData) untrack(() => void loadData());
+    if (revision !== lastData) untrack(() => void loadData().then(refreshStatus));
   });
 
   // Nach jedem Einlesen: neue oder geänderte Hauptbilder einblenden, verschwundene entfernen.
@@ -290,6 +297,7 @@
     if (active) {
       dirty = true;
       loop.start();
+      untrack(() => void refreshStatus());
     } else {
       loop.stop();
       hideTimer = setTimeout(releaseFull, RELEASE_FULL_MS);
@@ -316,7 +324,7 @@
     engine.onWake(() => loop.wake());
     loop.wake();
     void loadData();
-    void refreshStatus(true);
+    void refreshStatus();
     void loadFigures();
 
     lastRevision = app.revision;
@@ -332,7 +340,17 @@
 
   async function loadData() {
     lastData = app.skyDataRevision;
-    missing = (await engine?.loadData()) ?? [];
+    // Verwirft der Grafiktreiber alles, läuft ein zweites Laden an, während das erste noch scheitert.
+    const mine = ++dataTurn;
+    const ready = (await app.attempt(skyStatus))?.dataReady ?? false;
+    const result = (await engine?.loadData()) ?? [];
+    if (mine !== dataTurn) return;
+    missing = result;
+    opened = ready;
+    if (missing.length && ready && !checked) {
+      checked = true;
+      void download(true);
+    }
     host.dataset.daten = missing.length ? "fehlt" : "da";
     redraw();
   }
@@ -900,12 +918,36 @@
     redraw();
   }
 
-  async function refreshStatus(startDownload = false) {
-    if (!active && !startDownload) return;
+  async function refreshStatus() {
+    if (!active) return;
     const result = await app.attempt(skyStatus);
     if (!result) return;
     status = result;
-    if (startDownload && !result.dataReady && !result.downloading && !result.offline) void downloadSkyData();
+    if (result.dataReady) {
+      // Die Dateien kamen auf anderem Weg, etwa von Hand in den Ordner gelegt.
+      if (missing.length && !opened) void loadData();
+      // Eine beschädigte Datei sollte ersetzt werden, und das Laden ist gescheitert.
+      else if (missing.length && app.skyProblem !== null && !result.downloading && dataRetry.due(performance.now())) await download(true);
+    } else if (!result.downloading && dataRetry.due(performance.now())) {
+      await download();
+    }
+  }
+
+  async function download(check = false) {
+    dataRetry.started(performance.now());
+    app.skyLoading = true;
+    if (!(await app.attempt(() => downloadSkyData(check)))) app.skyLoading = false;
+  }
+
+  /** Auf Klick: Sind die Dateien da, rechnet die App sie nach und lädt beschädigte neu, danach öffnet der Himmel sie noch einmal. */
+  function reload() {
+    dataRetry.reset();
+    void download(true);
+  }
+
+  function backOnline() {
+    dataRetry.reset();
+    void refreshStatus();
   }
 
   async function loadFigures() {
@@ -1354,7 +1396,7 @@
   }
 </script>
 
-<svelte:window onkeydown={windowKey} onresize={redraw} onpointermove={dragFrame} onpointerup={release} onpointercancel={release} onblur={release} />
+<svelte:window onkeydown={windowKey} onresize={redraw} onpointermove={dragFrame} onpointerup={release} onpointercancel={release} onblur={release} ononline={backOnline} />
 
 <section class="himmel" class:planung={app.framing !== null} aria-label="Himmel">
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1500,8 +1542,15 @@
     {:else if phase === "laden"}
       <span>Fotos werden eingeblendet: {loaded} von {total || "…"}</span>
     {/if}
-    {#if missing.length && !status?.downloading}
-      <span class="warnung">{missing.join(" und ")} {missing.length > 1 ? "fehlen" : "fehlt"} noch.</span>
+    {#if missing.length}
+      {#if app.skyProgress}
+        <span>Milchstraße und Sterne werden geladen: {megabytes(app.skyProgress.done)} von {megabytes(app.skyProgress.total)}</span>
+      {:else if status && !app.skyLoading}
+        <span class="warnung">
+          {missingText(missing, status.dataReady, app.skyProblem)}
+          <button class="erneut" onclick={reload}>Erneut laden</button>
+        </span>
+      {/if}
     {/if}
     {#if status?.offline}
       <span class="warnung">Ohne Internet: Den Fotohimmel gibt es nur in schon besuchten Gegenden.</span>
@@ -1807,7 +1856,15 @@
   }
 
   .warnung {
+    max-width: 620px;
     color: var(--rot);
+  }
+
+  .erneut {
+    padding: 0 4px;
+    color: var(--gold);
+    text-decoration: underline;
+    pointer-events: auto;
   }
 
   .quellen {

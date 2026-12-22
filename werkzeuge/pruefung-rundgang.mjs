@@ -79,8 +79,12 @@ export default async ({ ev, wait, shot, click, sleep, cmd, daten }) => {
     check("DWARF: Der Ort wird verlangt", (await text(".einrichtung .inhalt")).includes("speichern den Aufnahmeort nicht"));
     await type(".einrichtung input.feld", "irgendwo");
     await click(".einrichtung button", "Weiter");
-    await sleep(200);
-    check("Unlesbarer Ort hält auf", (await text(".einrichtung .rot")).startsWith("So nicht lesbar"));
+    await wait(`document.querySelector(".einrichtung .rot")`);
+    check("Unbekannter Ort hält auf", (await text(".einrichtung .rot")).startsWith("Diesen Ort kennt die App nicht"));
+    await type(".einrichtung input.feld", "50 Nord");
+    await click(".einrichtung button", "Weiter");
+    await wait(`document.querySelector(".einrichtung .rot")`);
+    check("Unlesbare Koordinaten halten auf", (await text(".einrichtung .rot")).startsWith("So nicht lesbar"));
     await type(".einrichtung input.feld", "50,0 10,0");
     await click(".einrichtung button", "Weiter");
     await wait(`document.querySelector(".einrichtung h1").innerText.includes("klare Nächte")`);

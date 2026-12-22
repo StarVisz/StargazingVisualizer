@@ -52,11 +52,12 @@ Hier steht nur, was dauerhaft gilt.
 - Wikipedia nur auf Klick des Nutzers, Ergebnis im Index gemerkt. Nur dorthin geht die Repo-Adresse als Kontakt mit, weil Wikimedia eine verlangt. Anfragen laufen nacheinander und gepackt, neben dem Text stehen Links zum Artikel und zur Lizenz. Sterne fragt die App unter der lateinischen Bezeichnung ab („Alpha Lyrae“, `latin_names` in `astro-sky`, `src/lib/labels/wikipedia.ts`): Eigennamen wie „Atlas“ oder „Alcyone“ führen dort oft woandershin.
 - Siril läuft nur mit Kopie des Bildes und kopierter Konfiguration in einem Temp-Ordner. Es beachtet die EXIF-Drehung nicht und schreibt bei PNG und TIFF ein falsches `ROWORDER`, beides fängt `solve.rs` ab.
 - Nach einer neuen Version fragt die App nur auf Knopfdruck (`src-tauri/src/updates.rs`, eine Anfrage an die Release-Liste auf GitHub). Sie lädt nichts herunter, sondern öffnet die Seite im Browser. Als App-Version zählen nur Kennungen wie `v1.2.3`.
-- Karte der Standorte: Kacheln kommen nur aus einer Datei auf der Platte (`karte://`, `crates/astro-map`), **nie einzeln aus dem Netz**. Ein Kartenserver sähe sonst, wo der Nutzer wohnt, und OpenStreetMap verbietet Apps das Laden auf Vorrat. Die Datei (`karte-deutschland.pmtiles` im Katalogordner) baut `werkzeuge/karte-bauen.ps1` (bis Zoomstufe 13, 1,8 GB, damit sie als eine Datei in ein GitHub-Release passt), die App lädt sie auf Knopfdruck aus dem Release `karte-1` (Größe und Prüfsumme in `RELEASE` in `maps.rs`).
+- Karten der Standorte: Kacheln kommen nur aus Dateien auf der Platte (`karte://`, `crates/astro-map`), **nie einzeln aus dem Netz**. Ein Kartenserver sähe sonst, wo der Nutzer wohnt, und OpenStreetMap verbietet Apps das Laden auf Vorrat. Welche Pakete es gibt, steht mit Ausschnitt, Ländern, Zoomstufe, Größe, Prüfsumme und Release in `src-tauri/karten.json`. Welches ein Standort vorgeschlagen bekommt, entscheidet das Land des nächsten Orts (`package_for` in `maps.rs`), nicht das Rechteck: München liegt auch in dem der Alpen. Gebaut werden sie mit `werkzeuge/karte-bauen.ps1 -Paket <id>` (jedes unter 2 GiB, sonst nimmt GitHub es nicht), die App lädt sie auf Knopfdruck. Eine veröffentlichte `id` bleibt für immer gleich, sonst findet die App die Datei `karte-<id>.pmtiles` bei Nutzern nicht wieder. Neue Dateien brauchen ein neues Release, alte bleiben für ältere Fassungen der App stehen. Fehlende Kacheln beantwortet Rust mit 404, dann vergrößert MapLibre die Weltkarte (`sparse`).
+- Orte nach Namen findet `crates/astro-places` in einer eingebauten Liste (GeoNames, gebaut mit `werkzeuge/orte-bauen.py`), nie über einen Dienst im Netz. Die Oberfläche bekommt nur Namen und eine Nummer, den Standort legt Rust an (`add_town`).
 - Wetter nur über `src-tauri/src/weather.rs`: ausgeschaltet geht keine Anfrage hinaus, sonst nur der auf 0,1° gerundete Ort. Zwei Anfragen: die einfache Vorhersage und das Ensemble (91 Varianten von DWD und ECMWF), aus dem die klaren Fenster kommen. Open-Meteo bewahrt Anfragen 90 Tage auf und verlangt einen sichtbaren Verweis neben den Daten (CC BY 4.0).
 - Himmelsbilder zu den Zielen der Planung (`himmel://…/ziel/`, `src-tauri/src/cutouts.rs`) kommen nur vom Ausschnittsdienst des CDS (hips2fits, beide Rechner in Straßburg) und bleiben in `zielbilder` neben dem Index. Gesendet werden nur die Koordinaten des Ziels.
 - Himmelskacheln laufen nur über `himmel://` (`src-tauri/src/sky.rs`). Dauerhaft gespeichert wird nur, was vom Hauptserver eines HiPS mit `hips_status … clonableOnce` kommt (Straßburg). Der Spiegel der ESA ist `unclonable`: anzeigen ja, speichern nein.
-- Milchstraße (`milchstrasse-8k.jpg`) und Sterne (`sterne.bin`) liegen im Katalogordner. Fehlen sie, lädt die App sie mit Prüfsumme aus dem GitHub-Release `himmel-1`. Gebaut hat sie `werkzeuge/himmel-bauen.py`. Ändert sich das Format von `sterne.bin`, braucht es eine neue Kennung im Dateikopf, ein neues Release und neue Prüfsummen in `sky.rs`.
+- Milchstraße (`milchstrasse-8k.jpg`) und Sterne (`sterne.bin`) liegen im Katalogordner. Fehlen sie, lädt die App sie mit Prüfsumme aus dem GitHub-Release `himmel-1` und versucht es bei Fehlern weiter (`src/lib/sky/nachladen.ts`). Kann der PC das große Bild nicht öffnen, liefert Rust es verkleinert (`?breite=4096`). Gebaut hat sie `werkzeuge/himmel-bauen.py`. Ändert sich das Format von `sterne.bin`, braucht es eine neue Kennung im Dateikopf, ein neues Release und neue Prüfsummen in `sky.rs`.
 
 ## Aufbau
 
@@ -71,6 +72,7 @@ Hier steht nur, was dauerhaft gilt.
 | `crates/astro-quality` | Qualität der Einzelaufnahmen: Hintergrund, Rauschen, Sterne, FWHM/HFD, Exzentrizität, Satellitenspuren (`QUALITY_VERSION`) |
 | `crates/astro-galaxies` | Galaxien mit Rotverschiebung: NED-LVS-FITS beim Laden Stück für Stück nach SQLite (`galaxien.db` im Katalogordner), Kegelsuche |
 | `crates/astro-map` | Kartendatei der Standorte lesen (PMTiles 3), kennt weder Netz noch Standorte |
+| `crates/astro-places` | Orte nach Namen finden, ohne Netz: gepackte Liste aus GeoNames, Suche mit und ohne Umlaute |
 | `crates/astro-import` | Teleskop per USB (Seestar: `MyWorks`, DWARF: `Astronomy`): Gerät erkennen, Dateinamen lesen, neue von bekannten Aufnahmen trennen, Zielordner vorschlagen. Kopiert selbst nichts, das macht `astro-archive` |
 | `crates/astro-archive` | Archivieren, Zurückholen, Aufräumen, Aussortieren und Import nach den zehn Regeln: Auftragsbuch in `index.db` (Stand 3), Ablauf (`run.rs`), Windows-Dateisystem (`win.rs`) und Fehler-Simulation (`fake.rs`) hinter `trait Fs` |
 | `src-tauri` | Tauri-Programm: Befehle, Bildprotokolle, Hintergrundaufgaben, Sicherung |
@@ -85,7 +87,7 @@ Die `crates` kennen Tauri nicht und sind einzeln testbar. `src/lib/types.ts` bil
 pnpm install
 node werkzeuge/kataloge-laden.mjs    # einmalig, rund 380 MB nach %LOCALAPPDATA%
 uv run werkzeuge/himmel-bauen.py     # einmalig, Milchstraße und Sternkatalog (10 bis 30 min, ESA-Archiv)
-pwsh -File werkzeuge/karte-bauen.ps1  # einmalig, Karte der Standorte (1,8 GB)
+pwsh -File werkzeuge/karte-bauen.ps1  # einmalig, Karte von Deutschland (1,8 GB)
 pnpm tauri dev                       # App mit automatischem Neuladen
 pnpm tauri build --no-bundle         # App des Nutzers: target\release\stargazing-visualizer.exe
 cargo test --workspace

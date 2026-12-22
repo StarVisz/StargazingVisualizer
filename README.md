@@ -44,6 +44,8 @@ Windows-App für Astrofotos. Sie ordnet deine Aufnahmen, beschriftet die Objekte
 - Die App lernt aus deinen Aufnahmen, in welche Richtungen der Blick an deinem Standort frei ist.
 - **Weiter belichten** zeigt offene Projekte mit der Zeit, die noch fehlt, die **Merkliste** sammelt Ideen für später.
 
+- Standorte legst du über den Ortsnamen, mit Koordinaten oder per Klick auf die Karte an. Karten gibt es für Deutschland, große Teile Europas, die Kanaren, Namibia, die USA und die ganze Welt in der Übersicht. Du lädst nur, was du brauchst.
+
 ### Einzelaufnahmen durchsehen
 
 Die App misst Hintergrund, Rauschen, Sternschärfe, Sternform und Satellitenspuren und legt dir auffällige Aufnahmen vor, mit Lupe und Vergleich. Du entscheidest. Aussortiertes landet in einem Ordner neben den übrigen Aufnahmen und lässt sich zurückholen.
@@ -73,11 +75,11 @@ Geprüft ist die App unter Windows 11.
 2. Windows warnt beim Öffnen („Der Computer wurde durch Windows geschützt“), weil der Installer nicht signiert ist: Ein Zertifikat kostet jedes Jahr Geld, dieses Projekt ist kostenlos. Vergleiche zuerst die Prüfsumme mit der Angabe im Release:
 
    ```powershell
-   Get-FileHash .\Stargazing_1.0.0_x64-setup.exe
+   Get-FileHash .\Stargazing_1.0.1_x64-setup.exe
    ```
 
    Stimmt sie überein, klick auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
-3. Beim ersten Start richtest du Ordner und Teleskop ein. Auf Wunsch lädt die App Kataloge (380 MB), Himmelsdaten (35 MB) und eine Karte von Deutschland für die Standorte (1,8 GB).
+3. Beim ersten Start richtest du Ordner und Teleskop ein. Auf Wunsch lädt die App Kataloge (380 MB), Himmelsdaten (35 MB) und Karten für die Standorte (je nach Gegend 17 MB bis 1,8 GB).
 
 Die App liest Fotos nur und verändert sie nie. Verschieben und Löschen gibt es allein bei den Einzelaufnahmen und im Bereich „Speicher“, und immer erst auf deinen Klick. Eine eigene Sicherung ersetzt sie nicht.
 
@@ -97,13 +99,13 @@ Die App arbeitet lokal, braucht kein Konto und sendet weder Bilder noch Nutzungs
 
 | Wofür | Wann | Was hinausgeht |
 | --- | --- | --- |
-| Kataloge, Himmelsdaten, Karte | beim Einrichten oder auf Knopfdruck | nur der Abruf der Datei |
+| Kataloge, Himmelsdaten, Karten | beim Einrichten oder auf Knopfdruck | nur der Abruf der Datei |
 | Fotohimmel und Vorschaubilder der Ziele | beim Ansehen von Himmel und Planung | die gezeigte Himmelsgegend, an das CDS in Straßburg, beim Fotohimmel als Ersatz an die ESA |
 | Wetter | nur nach dem Einschalten | dein Standort, auf 0,1° (rund 10 km) gerundet, an Open-Meteo |
 | Wikipedia-Kurztext | nur auf Klick | der Name des Objekts |
 | Neue Version | nur auf Klick | eine Anfrage an GitHub |
 
-Wie bei jedem Abruf im Internet sieht der jeweilige Server dabei deine IP-Adresse. Die Karte der Standorte liest ihre Kacheln von der Platte, kein Kartenserver sieht, wohin du schaust.
+Wie bei jedem Abruf im Internet sieht der jeweilige Server dabei deine IP-Adresse. Die Karten der Standorte liest die App von der Platte, kein Kartenserver sieht, wohin du schaust. Auch die Ortssuche läuft ohne Internet.
 
 ## Technik
 
@@ -122,11 +124,11 @@ Voraussetzungen: Windows 11 mit WebView2, Rust, Visual Studio Build Tools, Node 
 pnpm install
 node werkzeuge/kataloge-laden.mjs        # Objektkataloge, rund 380 MB
 uv run werkzeuge/himmel-bauen.py         # Milchstraße und Sterne, dauert je nach ESA-Archiv 10 bis 30 Minuten
-pwsh -File werkzeuge/karte-bauen.ps1     # Karte der Standorte, 1,8 GB, nur für die Einstellungen
+pwsh -File werkzeuge/karte-bauen.ps1     # Karte von Deutschland, 1,8 GB, nur für die Standorte
 pnpm tauri dev
 ```
 
-Himmelsdaten und Karte kann auch die App selbst laden, dann entfallen die beiden mittleren Schritte. Alles landet unter `%LOCALAPPDATA%\StargazingVisualizer\kataloge` und gehört nicht ins Repo. Die fertige App baut `pnpm tauri build --no-bundle`, danach liegt sie unter `target\release\stargazing-visualizer.exe`. Einen Installer zum Weitergeben baut `pwsh -File werkzeuge/installer-bauen.ps1`, ohne den eigenen Benutzernamen im Programm.
+Himmelsdaten und Karten kann auch die App selbst laden, dann entfallen die beiden mittleren Schritte. Alles landet unter `%LOCALAPPDATA%\StargazingVisualizer\kataloge` und gehört nicht ins Repo. Die fertige App baut `pnpm tauri build --no-bundle`, danach liegt sie unter `target\release\stargazing-visualizer.exe`. Einen Installer zum Weitergeben baut `pwsh -File werkzeuge/installer-bauen.ps1`, ohne den eigenen Benutzernamen im Programm.
 
 Regeln und Aufbau für Mitwirkende stehen in [AGENTS.md](AGENTS.md).
 

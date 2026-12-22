@@ -9,7 +9,7 @@
   import { app, type Area } from "./lib/app.svelte";
   import { PHASE_LABELS, share as jobShareOf } from "./lib/auftraege";
   import { dialogOpen } from "./lib/dialog";
-  import { fileCount, integer } from "./lib/format";
+  import { fileCount, integer, megabytes } from "./lib/format";
   import { planner } from "./lib/planner.svelte";
   import { guide } from "./lib/rundgang/rundgang.svelte";
   import { actionOf, typing } from "./lib/tasten";
@@ -66,7 +66,6 @@
   const jobShare = $derived(jobShareOf(app.archiveProgress));
   const measureShare = $derived(app.qualityProgress?.total ? app.qualityProgress.done / app.qualityProgress.total : 0);
   const skyVisible = $derived(app.area === "himmel" && app.projectId === null);
-  const megabytes = (value: number) => `${Math.round(value / 1e6)} MB`;
 
   function onkeydown(event: KeyboardEvent) {
     const action = actionOf("ueberall", event);

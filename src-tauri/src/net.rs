@@ -12,7 +12,7 @@ use std::time::Duration;
 
 const USER_AGENT: &str = concat!("StargazingVisualizer/", env!("CARGO_PKG_VERSION"));
 const OFFLINE_MESSAGE: &str =
-    "Keine Verbindung zum Internet. Die App funktioniert weiter, nur ohne diese Daten.";
+    "Keine Verbindung zum Internet oder zum Server. Die App funktioniert weiter, nur ohne diese Daten.";
 /// Wikimedia verlangt eine Kontaktmöglichkeit und kann Programme ohne sie sperren:
 /// <https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy>
 const WIKIPEDIA_USER_AGENT: &str = concat!(
@@ -77,15 +77,13 @@ pub async fn download_verified(
 ) -> Result<(), AppError> {
     let partial = target.with_extension("teil");
     let result = async {
-        let mut response = client.get(url).send().await.and_then(|r| r.error_for_status()).map_err(offline)?;
+        let request = client.get(url).send();
+        let mut response = unless_cancelled(cancel, request).await?.and_then(|r| r.error_for_status()).map_err(offline)?;
         let mut file = std::fs::File::create(&partial)
             .map_err(|error| AppError::message(format!("{} nicht anlegbar: {error}", partial.display())))?;
         let mut hasher = Sha256::new();
         let mut done = 0u64;
-        while let Some(chunk) = response.chunk().await.map_err(offline)? {
-            if cancel.load(Ordering::Acquire) {
-                return Err(AppError::message("Abgebrochen"));
-            }
+        while let Some(chunk) = unless_cancelled(cancel, response.chunk()).await?.map_err(offline)? {
             hasher.update(&chunk);
             file.write_all(&chunk)
                 .map_err(|error| AppError::message(format!("{} nicht schreibbar: {error}", partial.display())))?;
@@ -94,7 +92,7 @@ pub async fn download_verified(
         }
         file.sync_all().map_err(|error| AppError::message(error.to_string()))?;
         drop(file);
-        let found: String = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+        let found = hex(&hasher.finalize());
         if !found.eq_ignore_ascii_case(sha256) {
             return Err(AppError::message(format!(
                 "{}: Prüfsumme stimmt nicht, die Datei wurde verworfen",
@@ -111,9 +109,47 @@ pub async fn download_verified(
     result
 }
 
+/// Wartet auf `work`, gibt aber binnen einer Viertelsekunde auf, wenn der Nutzer abbricht. Stockt das Netz, käme er sonst
+/// bis zu einer Minute lang nicht weiter.
+async fn unless_cancelled<T>(cancel: &AtomicBool, work: impl Future<Output = T>) -> Result<T, AppError> {
+    let cancelled = async {
+        while !cancel.load(Ordering::Acquire) {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    };
+    tokio::select! {
+        biased;
+        () = cancelled => Err(AppError::message("Abgebrochen")),
+        done = work => Ok(done),
+    }
+}
+
+/// SHA-256 als Kleinbuchstaben, wie in den Listen der Downloads.
+pub fn sha256(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cancelling_does_not_wait_for_a_stalled_network() {
+        tauri::async_runtime::block_on(async {
+            let cancel = AtomicBool::new(false);
+            assert_eq!(unless_cancelled(&cancel, async { 7 }).await.ok(), Some(7));
+            let click = async {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                cancel.store(true, Ordering::Release);
+            };
+            let (stalled, ()) = tokio::join!(unless_cancelled(&cancel, std::future::pending::<()>()), click);
+            assert!(stalled.is_err());
+        });
+    }
 
     /// Die Debug-Ausgabe von `reqwest::Client` zeigt die Kopfzeilen, die jede Anfrage mitbekommt.
     fn headers(client: Result<reqwest::Client, AppError>) -> String {

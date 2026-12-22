@@ -27,6 +27,7 @@ astro-index.workspace = true
 astro-night.workspace = true
 astro-plan.workspace = true
 astro-map.workspace = true
+astro-places.workspace = true
 astro-quality.workspace = true
 astro-sky.workspace = true
 blake3 = "1"
@@ -40,7 +41,7 @@ tauri-plugin-opener = "2.7"
 tauri-plugin-single-instance = "2.5"
 thiserror.workspace = true
 # Schon über Tauri im Baum, gebraucht wird nur die Semaphore.
-tokio = { version = "1.54", features = ["sync"] }
+tokio = { version = "1.54", features = ["macros", "sync", "time"] }
 
 [lints]
 workspace = true

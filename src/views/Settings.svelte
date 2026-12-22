@@ -158,7 +158,7 @@
 
   <section id="einstellung-standorte" class="breit" data-tour="standorte">
     <h2>Standorte</h2>
-    <p class="leise">Von wo du fotografierst. Orte aus deinen Aufnahmen kommen von selbst dazu, andere setzt du auf der Karte. Sie bleiben auf deinem PC.</p>
+    <p class="leise">Von wo du fotografierst. Orte aus deinen Aufnahmen kommen von selbst dazu, andere legst du mit Ortsnamen, Koordinaten oder auf der Karte an. Sie bleiben auf deinem PC.</p>
     <Standorte />
   </section>
 

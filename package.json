@@ -2,7 +2,7 @@
   "name": "stargazing-visualizer",
   "private": true,
   "license": "MIT",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "packageManager": "pnpm@12.25.1",
   "scripts": {
